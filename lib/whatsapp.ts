@@ -1,64 +1,41 @@
-// WhatsApp Service Client
-// This client communicates with the WhatsApp service running on a separate server
+// WhatsApp Client
+// Uses local singleton session in development
 
-const WHATSAPP_SERVICE_URL = process.env.WHATSAPP_SERVICE_URL || "http://localhost:3001";
-const WHATSAPP_API_TOKEN = process.env.WHATSAPP_API_TOKEN || "your-secret-token";
+import { getWhatsAppSession, type ReceivedMessage } from "./whatsapp/session";
 
 export interface WhatsAppStatus {
   connected: boolean;
-  phone?: string;
-  qrCode?: string;
+  phone?: string | null;
+  qrCode?: string | null;
   connecting: boolean;
+  status: string;
 }
 
-export interface ReceivedMessage {
-  id: string;
-  from: string;
-  message: string;
-  timestamp: number;
-  pushName?: string;
-}
-
-async function fetchFromService<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const response = await fetch(`${WHATSAPP_SERVICE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${WHATSAPP_API_TOKEN}`,
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(error.error || `HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
+export type { ReceivedMessage };
 
 export const whatsappClient = {
   // Get QR Code for connection
-  async getQR(): Promise<{ qrCode: string | null; connected: boolean; connecting: boolean }> {
-    return fetchFromService("/qr");
+  getQR(): { qrCode: string | null; connected: boolean; connecting: boolean; status: string } {
+    const session = getWhatsAppSession();
+    return session.getQR();
   },
 
   // Get connection status
-  async getStatus(): Promise<WhatsAppStatus> {
-    return fetchFromService("/status");
+  getStatus(): WhatsAppStatus {
+    const session = getWhatsAppSession();
+    return session.getStatus();
   },
 
   // Initiate connection
   async connect(): Promise<{ message: string }> {
-    return fetchFromService("/connect", { method: "POST" });
+    const session = getWhatsAppSession();
+    return session.connect();
   },
 
   // Disconnect
   async disconnect(): Promise<{ message: string }> {
-    return fetchFromService("/disconnect", { method: "POST" });
+    const session = getWhatsAppSession();
+    return session.disconnect();
   },
 
   // Send message
@@ -66,19 +43,20 @@ export const whatsappClient = {
     to: string,
     message: string
   ): Promise<{ success: boolean; message: string }> {
-    return fetchFromService("/send", {
-      method: "POST",
-      body: JSON.stringify({ to, message }),
-    });
+    const session = getWhatsAppSession();
+    return session.sendMessage(to, message);
   },
 
   // Get received messages
-  async getMessages(limit: number = 50): Promise<{ messages: ReceivedMessage[] }> {
-    return fetchFromService(`/messages?limit=${limit}`);
+  getMessages(limit: number = 50): { messages: ReceivedMessage[] } {
+    const session = getWhatsAppSession();
+    return { messages: session.getMessages(limit) };
   },
 
   // Clear messages
-  async clearMessages(): Promise<{ message: string }> {
-    return fetchFromService("/messages", { method: "DELETE" });
+  clearMessages(): { message: string } {
+    const session = getWhatsAppSession();
+    session.clearMessages();
+    return { message: "Messages cleared" };
   },
 };

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { whatsappClient } from "@/lib/whatsapp";
 
+export const dynamic = "force-dynamic";
+
 export async function POST() {
   try {
     const result = await whatsappClient.disconnect();

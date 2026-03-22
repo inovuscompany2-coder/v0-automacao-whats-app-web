@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { whatsappClient } from "@/lib/whatsapp";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
-    const status = await whatsappClient.getStatus();
+    const status = whatsappClient.getStatus();
     return NextResponse.json(status);
   } catch (error) {
     console.error("[API] Error getting status:", error);

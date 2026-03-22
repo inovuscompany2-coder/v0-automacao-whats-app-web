@@ -266,37 +266,29 @@ export function WhatsAppConnect() {
         </div>
 
         {/* Info Card */}
-        <Card className="border-dashed">
+        <Card className="border-dashed border-amber-500/30 bg-amber-500/5">
           <CardContent className="py-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Importante: Hospedagem do Serviço
+                  Modo Desenvolvimento
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  O serviço WhatsApp precisa rodar em um servidor persistente
-                  (não serverless). O frontend pode ser hospedado na Vercel, mas
-                  o serviço de automação deve estar em Railway, Render, Fly.io
-                  ou VPS com PM2.
+                  Esta automação funciona apenas enquanto o servidor de
+                  desenvolvimento estiver rodando (next dev). A sessão do
+                  WhatsApp é mantida em memória e as credenciais são salvas
+                  localmente em <code className="rounded bg-muted px-1.5 py-0.5 text-xs">.tmp/whatsapp-auth/</code>
                 </p>
               </div>
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Variáveis de Ambiente
+                  Limitações
                 </h3>
                 <ul className="space-y-1 text-sm text-muted-foreground">
-                  <li>
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                      WHATSAPP_SERVICE_URL
-                    </code>{" "}
-                    - URL do serviço
-                  </li>
-                  <li>
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                      WHATSAPP_API_TOKEN
-                    </code>{" "}
-                    - Token de autenticação
-                  </li>
+                  <li>Funciona apenas em modo de desenvolvimento</li>
+                  <li>A sessão para se o servidor Next parar</li>
+                  <li>Não funciona em ambientes serverless (Vercel)</li>
+                  <li>Execute com: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">pnpm dev</code></li>
                 </ul>
               </div>
             </div>

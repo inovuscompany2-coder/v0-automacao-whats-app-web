@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { whatsappClient } from "@/lib/whatsapp";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get("limit") || "50");
+    const limit = parseInt(searchParams.get("limit") || "50", 10);
     
-    const result = await whatsappClient.getMessages(limit);
+    const result = whatsappClient.getMessages(limit);
     return NextResponse.json(result);
   } catch (error) {
     console.error("[API] Error getting messages:", error);
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE() {
   try {
-    const result = await whatsappClient.clearMessages();
+    const result = whatsappClient.clearMessages();
     return NextResponse.json(result);
   } catch (error) {
     console.error("[API] Error clearing messages:", error);
