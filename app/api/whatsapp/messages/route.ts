@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get("limit") || "50", 10);
     
-    const result = whatsappClient.getMessages(limit);
+    const result = await whatsappClient.getMessages(limit);
     return NextResponse.json(result);
   } catch (error) {
     console.error("[API] Error getting messages:", error);
@@ -19,15 +19,4 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
-  try {
-    const result = whatsappClient.clearMessages();
-    return NextResponse.json(result);
-  } catch (error) {
-    console.error("[API] Error clearing messages:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to clear messages" },
-      { status: 500 }
-    );
-  }
-}
+

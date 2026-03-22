@@ -266,30 +266,29 @@ export function WhatsAppConnect() {
         </div>
 
         {/* Info Card */}
-        <Card className="border-dashed border-amber-500/30 bg-amber-500/5">
+        <Card className="border-dashed border-blue-500/30 bg-blue-500/5">
           <CardContent className="py-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Modo Desenvolvimento
+                  Como Usar
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Esta automação funciona apenas enquanto o servidor de
-                  desenvolvimento estiver rodando (next dev). A sessão do
-                  WhatsApp é mantida em memória e as credenciais são salvas
-                  localmente em <code className="rounded bg-muted px-1.5 py-0.5 text-xs">.tmp/whatsapp-auth/</code>
+                  O WhatsApp usa Baileys e precisa de um servidor persistente.
+                  A pasta <code className="rounded bg-muted px-1.5 py-0.5 text-xs">whatsapp-service/</code> contém
+                  o serviço que deve ser hospedado separadamente (Railway, Render, Fly.io ou VPS).
                 </p>
               </div>
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Limitações
+                  Instruções
                 </h3>
-                <ul className="space-y-1 text-sm text-muted-foreground">
-                  <li>Funciona apenas em modo de desenvolvimento</li>
-                  <li>A sessão para se o servidor Next parar</li>
-                  <li>Não funciona em ambientes serverless (Vercel)</li>
-                  <li>Execute com: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">pnpm dev</code></li>
-                </ul>
+                <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
+                  <li>Acesse <code className="rounded bg-muted px-1.5 py-0.5 text-xs">cd whatsapp-service</code></li>
+                  <li>Instale: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">npm install</code></li>
+                  <li>Execute: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">npm run dev</code></li>
+                  <li>Configure <code className="rounded bg-muted px-1.5 py-0.5 text-xs">WHATSAPP_SERVICE_URL</code> nas Vars</li>
+                </ol>
               </div>
             </div>
           </CardContent>

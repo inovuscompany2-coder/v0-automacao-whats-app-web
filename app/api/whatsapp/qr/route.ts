@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = whatsappClient.getQR();
+    const data = await whatsappClient.getQR();
     return NextResponse.json(data);
   } catch (error) {
     console.error("[API] Error getting QR:", error);

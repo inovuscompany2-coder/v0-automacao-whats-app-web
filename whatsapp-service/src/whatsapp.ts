@@ -1,14 +1,9 @@
-// WhatsApp Session Singleton
-// Runs Baileys directly inside Next.js dev server
-// Only works in development mode while the server is running
-
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
   WASocket,
-  BinaryInfo,
   proto,
 } from "@whiskeysockets/baileys";
 import { Boom } from "@hapi/boom";
@@ -16,11 +11,12 @@ import pino from "pino";
 import QRCode from "qrcode";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
-// Connection status type
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 export type ConnectionStatus = "disconnected" | "connecting" | "qr" | "connected";
 
-// Message type
 export interface ReceivedMessage {
   id: string;
   from: string;
@@ -29,13 +25,7 @@ export interface ReceivedMessage {
   pushName?: string;
 }
 
-// Global state (survives hot reload in dev)
-declare global {
-  // eslint-disable-next-line no-var
-  var whatsappSession: WhatsAppSession | undefined;
-}
-
-class WhatsAppSession {
+class WhatsAppService {
   private socket: WASocket | null = null;
   private connectionStatus: ConnectionStatus = "disconnected";
   private qrCodeBase64: string | null = null;
@@ -47,7 +37,7 @@ class WhatsAppSession {
   private maxReconnectAttempts = 5;
 
   constructor() {
-    this.authDir = path.join(process.cwd(), ".tmp", "whatsapp-auth");
+    this.authDir = path.join(__dirname, "..", "auth");
     this.logger = pino({ level: "silent" });
     this.ensureAuthDir();
   }
@@ -58,18 +48,15 @@ class WhatsAppSession {
     }
   }
 
-  // Get current status
   getStatus() {
     return {
       status: this.connectionStatus,
       connected: this.connectionStatus === "connected",
       connecting: this.connectionStatus === "connecting" || this.connectionStatus === "qr",
       phone: this.connectedPhone,
-      qrCode: this.qrCodeBase64,
     };
   }
 
-  // Get QR code
   getQR() {
     return {
       qrCode: this.qrCodeBase64,
@@ -79,7 +66,6 @@ class WhatsAppSession {
     };
   }
 
-  // Start connection
   async connect(): Promise<{ message: string; status: ConnectionStatus }> {
     if (this.connectionStatus === "connected") {
       return { message: "Already connected", status: this.connectionStatus };
@@ -100,7 +86,6 @@ class WhatsAppSession {
     }
   }
 
-  // Initialize socket
   private async initializeSocket() {
     const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
     const { version } = await fetchLatestBaileysVersion();
@@ -108,7 +93,7 @@ class WhatsAppSession {
     this.socket = makeWASocket({
       version,
       logger: this.logger,
-      printQRInTerminal: false,
+      printQRInTerminal: true,
       auth: {
         creds: state.creds,
         keys: makeCacheableSignalKeyStore(state.keys, this.logger),
@@ -116,7 +101,6 @@ class WhatsAppSession {
       generateHighQualityLinkPreview: true,
     });
 
-    // Handle connection updates
     this.socket.ev.on("connection.update", async (update) => {
       const { connection, lastDisconnect, qr } = update;
 
@@ -124,6 +108,7 @@ class WhatsAppSession {
         this.connectionStatus = "qr";
         try {
           this.qrCodeBase64 = await QRCode.toDataURL(qr);
+          console.log("[WhatsApp] QR Code generated");
         } catch (err) {
           console.error("[WhatsApp] Error generating QR:", err);
         }
@@ -136,13 +121,11 @@ class WhatsAppSession {
         console.log("[WhatsApp] Connection closed, statusCode:", statusCode);
 
         if (statusCode === DisconnectReason.loggedOut) {
-          // Logged out - clear auth and reset
           this.clearAuth();
           this.connectionStatus = "disconnected";
           this.qrCodeBase64 = null;
           this.connectedPhone = null;
         } else if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
-          // Try to reconnect
           this.reconnectAttempts++;
           console.log(`[WhatsApp] Reconnecting... attempt ${this.reconnectAttempts}`);
           setTimeout(() => this.initializeSocket(), 3000);
@@ -160,7 +143,6 @@ class WhatsAppSession {
         this.qrCodeBase64 = null;
         this.reconnectAttempts = 0;
 
-        // Get connected phone number
         const user = this.socket?.user;
         if (user?.id) {
           this.connectedPhone = user.id.split(":")[0].replace("@s.whatsapp.net", "");
@@ -170,10 +152,8 @@ class WhatsAppSession {
       }
     });
 
-    // Save credentials on update
     this.socket.ev.on("creds.update", saveCreds);
 
-    // Handle incoming messages
     this.socket.ev.on("messages.upsert", (m) => {
       for (const msg of m.messages) {
         if (!msg.key.fromMe && msg.message) {
@@ -192,7 +172,6 @@ class WhatsAppSession {
             };
 
             this.messages.unshift(receivedMessage);
-            // Keep only last 100 messages
             if (this.messages.length > 100) {
               this.messages = this.messages.slice(0, 100);
             }
@@ -204,7 +183,6 @@ class WhatsAppSession {
     });
   }
 
-  // Extract message content
   private extractMessageContent(message: proto.IMessage): string | null {
     if (message.conversation) return message.conversation;
     if (message.extendedTextMessage?.text) return message.extendedTextMessage.text;
@@ -222,13 +200,11 @@ class WhatsAppSession {
     return null;
   }
 
-  // Send message
   async sendMessage(to: string, message: string): Promise<{ success: boolean; message: string }> {
     if (!this.socket || this.connectionStatus !== "connected") {
       throw new Error("WhatsApp not connected");
     }
 
-    // Format phone number
     let jid = to.replace(/[^0-9]/g, "");
     if (!jid.includes("@")) {
       jid = `${jid}@s.whatsapp.net`;
@@ -243,17 +219,10 @@ class WhatsAppSession {
     }
   }
 
-  // Get messages
-  getMessages(limit: number = 50): ReceivedMessage[] {
-    return this.messages.slice(0, limit);
+  getMessages(limit: number = 50): { messages: ReceivedMessage[] } {
+    return { messages: this.messages.slice(0, limit) };
   }
 
-  // Clear messages
-  clearMessages() {
-    this.messages = [];
-  }
-
-  // Disconnect
   async disconnect(): Promise<{ message: string }> {
     if (this.socket) {
       this.socket.ev.removeAllListeners("connection.update");
@@ -272,7 +241,6 @@ class WhatsAppSession {
     return { message: "Disconnected successfully" };
   }
 
-  // Clear auth files
   private clearAuth() {
     try {
       if (fs.existsSync(this.authDir)) {
@@ -285,10 +253,4 @@ class WhatsAppSession {
   }
 }
 
-// Singleton accessor
-export function getWhatsAppSession(): WhatsAppSession {
-  if (!global.whatsappSession) {
-    global.whatsappSession = new WhatsAppSession();
-  }
-  return global.whatsappSession;
-}
+export const whatsappService = new WhatsAppService();

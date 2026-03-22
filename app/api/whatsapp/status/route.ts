@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const status = whatsappClient.getStatus();
+    const status = await whatsappClient.getStatus();
     return NextResponse.json(status);
   } catch (error) {
     console.error("[API] Error getting status:", error);
