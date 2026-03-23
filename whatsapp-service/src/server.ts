@@ -10,7 +10,7 @@ const API_TOKEN = process.env.WHATSAPP_API_TOKEN || "";
 app.use(cors());
 app.use(express.json());
 
-// Auth middleware
+// Auth middleware (optional - only if API_TOKEN is set)
 const authMiddleware = (
   req: express.Request,
   res: express.Response,
@@ -28,7 +28,12 @@ const authMiddleware = (
 
 app.use(authMiddleware);
 
-// Routes
+// Health check (no auth required)
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+// Status endpoint
 app.get("/status", (req, res) => {
   try {
     const status = whatsappService.getStatus();
@@ -38,6 +43,7 @@ app.get("/status", (req, res) => {
   }
 });
 
+// QR Code endpoint
 app.get("/qr", (req, res) => {
   try {
     const qr = whatsappService.getQR();
@@ -47,6 +53,7 @@ app.get("/qr", (req, res) => {
   }
 });
 
+// Connect endpoint
 app.post("/connect", async (req, res) => {
   try {
     const result = await whatsappService.connect();
@@ -56,6 +63,7 @@ app.post("/connect", async (req, res) => {
   }
 });
 
+// Disconnect endpoint
 app.post("/disconnect", async (req, res) => {
   try {
     const result = await whatsappService.disconnect();
@@ -65,6 +73,7 @@ app.post("/disconnect", async (req, res) => {
   }
 });
 
+// Send message endpoint
 app.post("/send", async (req, res) => {
   try {
     const { to, message } = req.body;
@@ -79,6 +88,7 @@ app.post("/send", async (req, res) => {
   }
 });
 
+// Get messages endpoint
 app.get("/messages", (req, res) => {
   try {
     const limit = parseInt(req.query.limit as string) || 50;
@@ -89,10 +99,24 @@ app.get("/messages", (req, res) => {
   }
 });
 
-app.get("/health", (req, res) => {
-  res.json({ status: "ok" });
-});
-
+// Start server
 app.listen(PORT, () => {
-  console.log(`[Server] WhatsApp Service running on port ${PORT}`);
+  console.log(`
+========================================
+  WhatsApp Service running on port ${PORT}
+========================================
+
+Endpoints:
+  GET  /health     - Health check
+  GET  /status     - Connection status
+  GET  /qr         - Get QR Code
+  POST /connect    - Start connection
+  POST /disconnect - Disconnect
+  POST /send       - Send message
+  GET  /messages   - Get received messages
+
+Environment:
+  PORT: ${PORT}
+  API_TOKEN: ${API_TOKEN ? "Set" : "Not set (no auth)"}
+`);
 });

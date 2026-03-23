@@ -1,15 +1,7 @@
-import makeWASocket, {
-  DisconnectReason,
-  useMultiFileAuthState,
-  fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
-  WASocket,
-  proto,
-} from "@whiskeysockets/baileys";
-import { Boom } from "@hapi/boom";
-import pino from "pino";
+// @ts-nocheck
+import pkg from "whatsapp-web.js";
+const { Client, LocalAuth } = pkg;
 import QRCode from "qrcode";
-import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -26,27 +18,12 @@ export interface ReceivedMessage {
 }
 
 class WhatsAppService {
-  private socket: WASocket | null = null;
+  private client: typeof Client.prototype | null = null;
   private connectionStatus: ConnectionStatus = "disconnected";
   private qrCodeBase64: string | null = null;
   private connectedPhone: string | null = null;
   private messages: ReceivedMessage[] = [];
-  private authDir: string;
-  private logger: pino.Logger;
-  private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
-
-  constructor() {
-    this.authDir = path.join(__dirname, "..", "auth");
-    this.logger = pino({ level: "silent" });
-    this.ensureAuthDir();
-  }
-
-  private ensureAuthDir() {
-    if (!fs.existsSync(this.authDir)) {
-      fs.mkdirSync(this.authDir, { recursive: true });
-    }
-  }
+  private isInitializing = false;
 
   getStatus() {
     return {
@@ -71,147 +48,161 @@ class WhatsAppService {
       return { message: "Already connected", status: this.connectionStatus };
     }
 
-    if (this.connectionStatus === "connecting" || this.connectionStatus === "qr") {
+    if (this.isInitializing) {
       return { message: "Connection in progress", status: this.connectionStatus };
     }
 
+    this.isInitializing = true;
     this.connectionStatus = "connecting";
 
     try {
-      await this.initializeSocket();
+      await this.initializeClient();
       return { message: "Connection initiated", status: this.connectionStatus };
     } catch (error) {
       this.connectionStatus = "disconnected";
+      this.isInitializing = false;
       throw error;
     }
   }
 
-  private async initializeSocket() {
-    const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
-    const { version } = await fetchLatestBaileysVersion();
+  private async initializeClient() {
+    // Destroy existing client if any
+    if (this.client) {
+      try {
+        await this.client.destroy();
+      } catch (e) {
+        console.log("[WhatsApp] Error destroying old client:", e);
+      }
+      this.client = null;
+    }
 
-    this.socket = makeWASocket({
-      version,
-      logger: this.logger,
-      printQRInTerminal: true,
-      auth: {
-        creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, this.logger),
+    const authPath = path.join(__dirname, "..", "auth");
+
+    this.client = new Client({
+      authStrategy: new LocalAuth({
+        dataPath: authPath,
+      }),
+      puppeteer: {
+        headless: true,
+        args: [
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-accelerated-2d-canvas",
+          "--no-first-run",
+          "--no-zygote",
+          "--single-process",
+          "--disable-gpu",
+        ],
       },
-      generateHighQualityLinkPreview: true,
     });
 
-    this.socket.ev.on("connection.update", async (update) => {
-      const { connection, lastDisconnect, qr } = update;
-
-      if (qr) {
-        this.connectionStatus = "qr";
-        try {
-          this.qrCodeBase64 = await QRCode.toDataURL(qr);
-          console.log("[WhatsApp] QR Code generated");
-        } catch (err) {
-          console.error("[WhatsApp] Error generating QR:", err);
-        }
-      }
-
-      if (connection === "close") {
-        const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
-        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-
-        console.log("[WhatsApp] Connection closed, statusCode:", statusCode);
-
-        if (statusCode === DisconnectReason.loggedOut) {
-          this.clearAuth();
-          this.connectionStatus = "disconnected";
-          this.qrCodeBase64 = null;
-          this.connectedPhone = null;
-        } else if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
-          this.reconnectAttempts++;
-          console.log(`[WhatsApp] Reconnecting... attempt ${this.reconnectAttempts}`);
-          setTimeout(() => this.initializeSocket(), 3000);
-        } else {
-          this.connectionStatus = "disconnected";
-        }
-      }
-
-      if (connection === "connecting") {
-        this.connectionStatus = "connecting";
-      }
-
-      if (connection === "open") {
-        this.connectionStatus = "connected";
-        this.qrCodeBase64 = null;
-        this.reconnectAttempts = 0;
-
-        const user = this.socket?.user;
-        if (user?.id) {
-          this.connectedPhone = user.id.split(":")[0].replace("@s.whatsapp.net", "");
-        }
-
-        console.log("[WhatsApp] Connected successfully!");
+    // QR Code event
+    this.client.on("qr", async (qr: string) => {
+      console.log("[WhatsApp] QR Code received");
+      this.connectionStatus = "qr";
+      try {
+        this.qrCodeBase64 = await QRCode.toDataURL(qr);
+        console.log("[WhatsApp] QR Code generated as base64");
+      } catch (err) {
+        console.error("[WhatsApp] Error generating QR:", err);
       }
     });
 
-    this.socket.ev.on("creds.update", saveCreds);
+    // Ready event
+    this.client.on("ready", async () => {
+      console.log("[WhatsApp] Client is ready!");
+      this.connectionStatus = "connected";
+      this.qrCodeBase64 = null;
+      this.isInitializing = false;
 
-    this.socket.ev.on("messages.upsert", (m) => {
-      for (const msg of m.messages) {
-        if (!msg.key.fromMe && msg.message) {
-          const messageContent = this.extractMessageContent(msg.message);
-          if (messageContent) {
-            const receivedMessage: ReceivedMessage = {
-              id: msg.key.id || Date.now().toString(),
-              from: msg.key.remoteJid || "unknown",
-              message: messageContent,
-              timestamp: msg.messageTimestamp
-                ? typeof msg.messageTimestamp === "number"
-                  ? msg.messageTimestamp * 1000
-                  : Number(msg.messageTimestamp) * 1000
-                : Date.now(),
-              pushName: msg.pushName || undefined,
-            };
-
-            this.messages.unshift(receivedMessage);
-            if (this.messages.length > 100) {
-              this.messages = this.messages.slice(0, 100);
-            }
-
-            console.log("[WhatsApp] New message from:", receivedMessage.from);
-          }
+      try {
+        const info = this.client?.info;
+        if (info?.wid?.user) {
+          this.connectedPhone = info.wid.user;
+          console.log("[WhatsApp] Connected as:", this.connectedPhone);
         }
+      } catch (e) {
+        console.log("[WhatsApp] Could not get phone info");
       }
     });
+
+    // Authenticated event
+    this.client.on("authenticated", () => {
+      console.log("[WhatsApp] Authenticated successfully");
+    });
+
+    // Auth failure event
+    this.client.on("auth_failure", (msg: string) => {
+      console.error("[WhatsApp] Authentication failed:", msg);
+      this.connectionStatus = "disconnected";
+      this.isInitializing = false;
+    });
+
+    // Disconnected event
+    this.client.on("disconnected", (reason: string) => {
+      console.log("[WhatsApp] Disconnected:", reason);
+      this.connectionStatus = "disconnected";
+      this.qrCodeBase64 = null;
+      this.connectedPhone = null;
+      this.isInitializing = false;
+    });
+
+    // Message event
+    this.client.on("message", async (msg: any) => {
+      try {
+        const contact = await msg.getContact();
+        const receivedMessage: ReceivedMessage = {
+          id: msg.id._serialized || Date.now().toString(),
+          from: msg.from,
+          message: msg.body || this.getMessageType(msg),
+          timestamp: msg.timestamp ? msg.timestamp * 1000 : Date.now(),
+          pushName: contact?.pushname || contact?.name || undefined,
+        };
+
+        this.messages.unshift(receivedMessage);
+        if (this.messages.length > 100) {
+          this.messages = this.messages.slice(0, 100);
+        }
+
+        console.log("[WhatsApp] New message from:", receivedMessage.pushName || receivedMessage.from);
+      } catch (error) {
+        console.error("[WhatsApp] Error processing message:", error);
+      }
+    });
+
+    // Initialize the client
+    console.log("[WhatsApp] Initializing client...");
+    await this.client.initialize();
   }
 
-  private extractMessageContent(message: proto.IMessage): string | null {
-    if (message.conversation) return message.conversation;
-    if (message.extendedTextMessage?.text) return message.extendedTextMessage.text;
-    if (message.imageMessage?.caption) return `[Image] ${message.imageMessage.caption}`;
-    if (message.imageMessage) return "[Image]";
-    if (message.videoMessage?.caption) return `[Video] ${message.videoMessage.caption}`;
-    if (message.videoMessage) return "[Video]";
-    if (message.audioMessage) return "[Audio]";
-    if (message.documentMessage?.fileName)
-      return `[Document] ${message.documentMessage.fileName}`;
-    if (message.stickerMessage) return "[Sticker]";
-    if (message.contactMessage?.displayName)
-      return `[Contact] ${message.contactMessage.displayName}`;
-    if (message.locationMessage) return "[Location]";
-    return null;
+  private getMessageType(msg: any): string {
+    if (msg.hasMedia) {
+      if (msg.type === "image") return "[Imagem]";
+      if (msg.type === "video") return "[Video]";
+      if (msg.type === "audio" || msg.type === "ptt") return "[Audio]";
+      if (msg.type === "document") return "[Documento]";
+      if (msg.type === "sticker") return "[Sticker]";
+      return "[Media]";
+    }
+    if (msg.type === "location") return "[Localizacao]";
+    if (msg.type === "vcard" || msg.type === "multi_vcard") return "[Contato]";
+    return msg.body || "[Mensagem]";
   }
 
   async sendMessage(to: string, message: string): Promise<{ success: boolean; message: string }> {
-    if (!this.socket || this.connectionStatus !== "connected") {
+    if (!this.client || this.connectionStatus !== "connected") {
       throw new Error("WhatsApp not connected");
     }
 
-    let jid = to.replace(/[^0-9]/g, "");
-    if (!jid.includes("@")) {
-      jid = `${jid}@s.whatsapp.net`;
+    // Format number
+    let number = to.replace(/[^0-9]/g, "");
+    if (!number.includes("@")) {
+      number = `${number}@c.us`;
     }
 
     try {
-      await this.socket.sendMessage(jid, { text: message });
+      await this.client.sendMessage(number, message);
       return { success: true, message: "Message sent successfully" };
     } catch (error) {
       console.error("[WhatsApp] Error sending message:", error);
@@ -224,32 +215,27 @@ class WhatsAppService {
   }
 
   async disconnect(): Promise<{ message: string }> {
-    if (this.socket) {
-      this.socket.ev.removeAllListeners("connection.update");
-      this.socket.ev.removeAllListeners("creds.update");
-      this.socket.ev.removeAllListeners("messages.upsert");
-      await this.socket.logout();
-      this.socket = null;
+    if (this.client) {
+      try {
+        await this.client.logout();
+      } catch (e) {
+        console.log("[WhatsApp] Error during logout:", e);
+      }
+      try {
+        await this.client.destroy();
+      } catch (e) {
+        console.log("[WhatsApp] Error during destroy:", e);
+      }
+      this.client = null;
     }
 
-    this.clearAuth();
     this.connectionStatus = "disconnected";
     this.qrCodeBase64 = null;
     this.connectedPhone = null;
     this.messages = [];
+    this.isInitializing = false;
 
     return { message: "Disconnected successfully" };
-  }
-
-  private clearAuth() {
-    try {
-      if (fs.existsSync(this.authDir)) {
-        fs.rmSync(this.authDir, { recursive: true, force: true });
-        this.ensureAuthDir();
-      }
-    } catch (error) {
-      console.error("[WhatsApp] Error clearing auth:", error);
-    }
   }
 }
 

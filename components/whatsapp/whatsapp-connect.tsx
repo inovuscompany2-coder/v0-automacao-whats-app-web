@@ -266,28 +266,28 @@ export function WhatsAppConnect() {
         </div>
 
         {/* Info Card */}
-        <Card className="border-dashed border-blue-500/30 bg-blue-500/5">
+        <Card className="border-dashed border-emerald-500/30 bg-emerald-500/5">
           <CardContent className="py-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Como Usar
+                  Arquitetura
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  O WhatsApp usa Baileys e precisa de um servidor persistente.
-                  A pasta <code className="rounded bg-muted px-1.5 py-0.5 text-xs">whatsapp-service/</code> contém
-                  o serviço que deve ser hospedado separadamente (Railway, Render, Fly.io ou VPS).
+                  Este frontend se comunica com o serviço WhatsApp via API REST.
+                  A pasta <code className="rounded bg-muted px-1.5 py-0.5 text-xs">whatsapp-service/</code> usa{" "}
+                  <strong>whatsapp-web.js</strong> + Puppeteer e deve rodar em servidor persistente.
                 </p>
               </div>
               <div className="flex-1 space-y-2">
                 <h3 className="font-medium text-foreground">
-                  Instruções
+                  Deploy
                 </h3>
                 <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
-                  <li>Acesse <code className="rounded bg-muted px-1.5 py-0.5 text-xs">cd whatsapp-service</code></li>
-                  <li>Instale: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">npm install</code></li>
-                  <li>Execute: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">npm run dev</code></li>
+                  <li>Deploy <code className="rounded bg-muted px-1.5 py-0.5 text-xs">whatsapp-service/</code> no Railway/Render</li>
+                  <li>Use o Dockerfile incluso para build</li>
                   <li>Configure <code className="rounded bg-muted px-1.5 py-0.5 text-xs">WHATSAPP_SERVICE_URL</code> nas Vars</li>
+                  <li>O frontend funciona na Vercel normalmente</li>
                 </ol>
               </div>
             </div>
