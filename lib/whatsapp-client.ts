@@ -1,6 +1,6 @@
-// WhatsApp HTTP Client
-// Connects to an external WhatsApp service via REST API
-// The service must be running on a persistent server (Railway, Render, or VPS)
+// WhatsApp HTTP Client - REST API only
+// Connects to an external WhatsApp service
+// No native dependencies - only fetch calls
 
 const WHATSAPP_SERVICE_URL =
   process.env.WHATSAPP_SERVICE_URL || "http://localhost:3001";
@@ -22,7 +22,7 @@ export interface WhatsAppStatus {
   status: string;
 }
 
-interface WhatsAppResponse {
+interface ApiResponse {
   success?: boolean;
   message?: string;
   error?: string;
@@ -33,7 +33,7 @@ interface WhatsAppResponse {
   phone?: string | null;
 }
 
-class WhatsAppHTTPClient {
+class WhatsAppClient {
   private baseUrl: string;
   private token: string;
 
@@ -76,20 +76,20 @@ class WhatsAppHTTPClient {
     }
   }
 
-  async getQR(): Promise<WhatsAppResponse> {
-    return this.request<WhatsAppResponse>("/qr");
+  async getQR(): Promise<ApiResponse> {
+    return this.request<ApiResponse>("/qr");
   }
 
   async getStatus(): Promise<WhatsAppStatus> {
     return this.request<WhatsAppStatus>("/status");
   }
 
-  async connect(): Promise<WhatsAppResponse> {
-    return this.request<WhatsAppResponse>("/connect", { method: "POST" });
+  async connect(): Promise<ApiResponse> {
+    return this.request<ApiResponse>("/connect", { method: "POST" });
   }
 
-  async disconnect(): Promise<WhatsAppResponse> {
-    return this.request<WhatsAppResponse>("/disconnect", { method: "POST" });
+  async disconnect(): Promise<ApiResponse> {
+    return this.request<ApiResponse>("/disconnect", { method: "POST" });
   }
 
   async sendMessage(
@@ -108,4 +108,4 @@ class WhatsAppHTTPClient {
   }
 }
 
-export const whatsappClient = new WhatsAppHTTPClient();
+export const whatsappClient = new WhatsAppClient();

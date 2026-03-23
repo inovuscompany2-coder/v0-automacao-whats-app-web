@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { whatsappClient } from "@/lib/whatsapp";
+import { whatsappClient } from "@/lib/whatsapp-client";
 
 export const dynamic = "force-dynamic";
 
