@@ -1,8 +1,9 @@
-// WhatsApp Client
-// Connects to an external WhatsApp service
-// The service must be running on a persistent server (Railway, Render, Fly.io, or VPS)
+// WhatsApp HTTP Client
+// Connects to an external WhatsApp service via REST API
+// The service must be running on a persistent server (Railway, Render, or VPS)
 
-const WHATSAPP_SERVICE_URL = process.env.WHATSAPP_SERVICE_URL || "http://localhost:3001";
+const WHATSAPP_SERVICE_URL =
+  process.env.WHATSAPP_SERVICE_URL || "http://localhost:3001";
 const WHATSAPP_API_TOKEN = process.env.WHATSAPP_API_TOKEN || "";
 
 export interface ReceivedMessage {
@@ -32,7 +33,7 @@ interface WhatsAppResponse {
   phone?: string | null;
 }
 
-class WhatsAppClient {
+class WhatsAppHTTPClient {
   private baseUrl: string;
   private token: string;
 
@@ -69,9 +70,7 @@ class WhatsAppClient {
       return data as T;
     } catch (error) {
       if (error instanceof TypeError && error.message.includes("fetch")) {
-        throw new Error(
-          "WhatsApp service unavailable. Make sure the service is running on localhost:3001 or configure WHATSAPP_SERVICE_URL."
-        );
+        throw new Error("Serviço indisponível");
       }
       throw error;
     }
@@ -109,4 +108,4 @@ class WhatsAppClient {
   }
 }
 
-export const whatsappClient = new WhatsAppClient();
+export const whatsappClient = new WhatsAppHTTPClient();
