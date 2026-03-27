@@ -151,7 +151,13 @@ export function WhatsAppConnect() {
 
         {error && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4">
-            <p className="text-sm text-destructive">{error}</p>
+            <p className="text-sm font-medium text-destructive">{error}</p>
+            {error === "Serviço indisponível" && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Configure a variável <code className="rounded bg-muted px-1.5 py-0.5 text-xs">WHATSAPP_SERVICE_URL</code> nas Vars 
+                apontando para o serviço WhatsApp (ex: https://seu-servico.onrender.com)
+              </p>
+            )}
           </div>
         )}
 

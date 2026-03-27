@@ -4,37 +4,48 @@ import { whatsappService } from "./whatsapp.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const API_TOKEN = process.env.WHATSAPP_API_TOKEN || "";
+const API_TOKEN = process.env.API_TOKEN || "";
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Auth middleware (optional - only if API_TOKEN is set)
+// Root endpoint (no auth)
+app.get("/", (req, res) => {
+  res.json({ 
+    service: "WhatsApp Automation", 
+    status: "running",
+    endpoints: ["/status", "/qr", "/connect", "/disconnect", "/send", "/messages"]
+  });
+});
+
+// Health check (no auth)
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+// Auth middleware for protected routes
 const authMiddleware = (
   req: express.Request,
   res: express.Response,
   next: express.NextFunction
 ) => {
-  if (API_TOKEN) {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || authHeader !== `Bearer ${API_TOKEN}`) {
-      res.status(401).json({ error: "Unauthorized" });
-      return;
-    }
+  // Skip auth if no token configured
+  if (!API_TOKEN) {
+    next();
+    return;
+  }
+  
+  const authHeader = req.headers.authorization;
+  if (!authHeader || authHeader !== `Bearer ${API_TOKEN}`) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
   }
   next();
 };
 
-app.use(authMiddleware);
-
-// Health check (no auth required)
-app.get("/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
-});
-
 // Status endpoint
-app.get("/status", (req, res) => {
+app.get("/status", authMiddleware, (req, res) => {
   try {
     const status = whatsappService.getStatus();
     res.json(status);
@@ -44,7 +55,7 @@ app.get("/status", (req, res) => {
 });
 
 // QR Code endpoint
-app.get("/qr", (req, res) => {
+app.get("/qr", authMiddleware, (req, res) => {
   try {
     const qr = whatsappService.getQR();
     res.json(qr);
@@ -54,7 +65,7 @@ app.get("/qr", (req, res) => {
 });
 
 // Connect endpoint
-app.post("/connect", async (req, res) => {
+app.post("/connect", authMiddleware, async (req, res) => {
   try {
     const result = await whatsappService.connect();
     res.json(result);
@@ -64,7 +75,7 @@ app.post("/connect", async (req, res) => {
 });
 
 // Disconnect endpoint
-app.post("/disconnect", async (req, res) => {
+app.post("/disconnect", authMiddleware, async (req, res) => {
   try {
     const result = await whatsappService.disconnect();
     res.json(result);
@@ -74,7 +85,7 @@ app.post("/disconnect", async (req, res) => {
 });
 
 // Send message endpoint
-app.post("/send", async (req, res) => {
+app.post("/send", authMiddleware, async (req, res) => {
   try {
     const { to, message } = req.body;
     if (!to || !message) {
@@ -89,7 +100,7 @@ app.post("/send", async (req, res) => {
 });
 
 // Get messages endpoint
-app.get("/messages", (req, res) => {
+app.get("/messages", authMiddleware, (req, res) => {
   try {
     const limit = parseInt(req.query.limit as string) || 50;
     const result = whatsappService.getMessages(limit);
@@ -107,7 +118,8 @@ app.listen(PORT, () => {
 ========================================
 
 Endpoints:
-  GET  /health     - Health check
+  GET  /           - Service info (no auth)
+  GET  /health     - Health check (no auth)
   GET  /status     - Connection status
   GET  /qr         - Get QR Code
   POST /connect    - Start connection
@@ -117,6 +129,6 @@ Endpoints:
 
 Environment:
   PORT: ${PORT}
-  API_TOKEN: ${API_TOKEN ? "Set" : "Not set (no auth)"}
+  API_TOKEN: ${API_TOKEN ? "Configured" : "Not set (no auth required)"}
 `);
 });
