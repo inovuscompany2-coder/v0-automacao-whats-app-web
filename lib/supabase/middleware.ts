@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const SUPABASE_URL = 'https://bfntynawpnbslqahmsnz.supabase.co'
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmbnR5bmF3cG5ic2xxYWhtc256Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ2NDEyNzcsImV4cCI6MjA5MDIxNzI3N30.HEUvIuaWZVE3-DY0_OMYYaOjkbK5f8Gto-slg5fGtIA'
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -8,9 +11,7 @@ export async function updateSession(request: NextRequest) {
 
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY,
     {
       cookies: {
         getAll() {
@@ -42,8 +43,10 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (
-    // if the user is not logged in and the app path, in this case, /protected, is accessed, redirect to the login page
-    request.nextUrl.pathname.startsWith('/protected') &&
+    // Se o usuário não está logado e tenta acessar rotas protegidas, redireciona para login
+    (request.nextUrl.pathname === '/' || 
+     request.nextUrl.pathname.startsWith('/dashboard') ||
+     request.nextUrl.pathname.startsWith('/historico')) &&
     !user
   ) {
     // no user, potentially respond by redirecting the user to the login page
