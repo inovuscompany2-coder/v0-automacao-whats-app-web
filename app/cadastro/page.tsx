@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -18,8 +17,6 @@ export default function CadastroPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const router = useRouter()
-  const supabase = createClient()
 
   async function handleSignUp(e: React.FormEvent) {
     e.preventDefault()
@@ -27,7 +24,7 @@ export default function CadastroPage() {
     setError(null)
 
     if (password !== confirmPassword) {
-      setError("As senhas não coincidem")
+      setError("As senhas nao coincidem")
       setLoading(false)
       return
     }
@@ -37,6 +34,8 @@ export default function CadastroPage() {
       setLoading(false)
       return
     }
+
+    const supabase = createClient()
 
     const { error } = await supabase.auth.signUp({
       email,
@@ -51,7 +50,7 @@ export default function CadastroPage() {
 
     if (error) {
       if (error.message.includes("already registered")) {
-        setError("Este email já está cadastrado")
+        setError("Este email ja esta cadastrado")
       } else {
         setError(error.message)
       }
@@ -72,12 +71,12 @@ export default function CadastroPage() {
             </div>
             <CardTitle className="text-2xl">Conta criada!</CardTitle>
             <CardDescription>
-              Verifique seu email para confirmar sua conta, depois faça login.
+              Verifique seu email para confirmar sua conta, depois faca login.
             </CardDescription>
           </CardHeader>
           <CardFooter>
             <Button asChild className="w-full">
-              <Link href="/auth/login">Ir para Login</Link>
+              <Link href="/login">Ir para Login</Link>
             </Button>
           </CardFooter>
         </Card>
@@ -134,7 +133,7 @@ export default function CadastroPage() {
               <Input
                 id="password"
                 type="password"
-                placeholder="••••••••"
+                placeholder="********"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -146,7 +145,7 @@ export default function CadastroPage() {
               <Input
                 id="confirmPassword"
                 type="password"
-                placeholder="••••••••"
+                placeholder="********"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -166,8 +165,8 @@ export default function CadastroPage() {
               )}
             </Button>
             <p className="text-sm text-muted-foreground text-center">
-              Já tem uma conta?{" "}
-              <Link href="/auth/login" className="text-primary hover:underline">
+              Ja tem uma conta?{" "}
+              <Link href="/login" className="text-primary hover:underline">
                 Fazer login
               </Link>
             </p>

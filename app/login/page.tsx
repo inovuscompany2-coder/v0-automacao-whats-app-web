@@ -22,15 +22,12 @@ export default function LoginPage() {
     setLoading(true)
     setError(null)
 
-    console.log("[v0] Iniciando login...")
     const supabase = createClient()
     
     const { data, error: loginError } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
-
-    console.log("[v0] Resultado login:", { data, error: loginError })
 
     if (loginError) {
       setError(loginError.message === "Invalid login credentials" 
@@ -41,7 +38,6 @@ export default function LoginPage() {
     }
 
     if (data.session) {
-      console.log("[v0] Sessao criada, redirecionando...")
       router.push("/")
       router.refresh()
     } else {
@@ -59,7 +55,7 @@ export default function LoginPage() {
           </div>
           <CardTitle className="text-2xl">Entrar na sua conta</CardTitle>
           <CardDescription>
-            Acesse sua automação de WhatsApp
+            Acesse sua automacao de WhatsApp
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
@@ -87,7 +83,7 @@ export default function LoginPage() {
               <Input
                 id="password"
                 type="password"
-                placeholder="••••••••"
+                placeholder="********"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -107,8 +103,8 @@ export default function LoginPage() {
               )}
             </Button>
             <p className="text-sm text-muted-foreground text-center">
-              Não tem uma conta?{" "}
-              <Link href="/auth/cadastro" className="text-primary hover:underline">
+              Nao tem uma conta?{" "}
+              <Link href="/cadastro" className="text-primary hover:underline">
                 Criar conta
               </Link>
             </p>

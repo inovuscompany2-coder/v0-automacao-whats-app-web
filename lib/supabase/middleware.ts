@@ -40,14 +40,14 @@ export async function updateSession(request: NextRequest) {
     !user
   ) {
     const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
+    url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
   // Se o usuário está logado e tenta acessar login/cadastro, redireciona para home
   if (
-    (request.nextUrl.pathname.startsWith('/auth/login') ||
-     request.nextUrl.pathname.startsWith('/auth/cadastro')) &&
+    (request.nextUrl.pathname === '/login' ||
+     request.nextUrl.pathname === '/cadastro') &&
     user
   ) {
     const url = request.nextUrl.clone()
