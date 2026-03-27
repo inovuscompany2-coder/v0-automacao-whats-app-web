@@ -16,28 +16,38 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = createClient()
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.signInWithPassword({
+    console.log("[v0] Iniciando login...")
+    const supabase = createClient()
+    
+    const { data, error: loginError } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
 
-    if (error) {
-      setError(error.message === "Invalid login credentials" 
+    console.log("[v0] Resultado login:", { data, error: loginError })
+
+    if (loginError) {
+      setError(loginError.message === "Invalid login credentials" 
         ? "Email ou senha incorretos" 
-        : error.message)
+        : loginError.message)
       setLoading(false)
       return
     }
 
-    router.push("/")
-    router.refresh()
+    if (data.session) {
+      console.log("[v0] Sessao criada, redirecionando...")
+      router.push("/")
+      router.refresh()
+    } else {
+      setError("Erro ao criar sessao")
+      setLoading(false)
+    }
   }
 
   return (
