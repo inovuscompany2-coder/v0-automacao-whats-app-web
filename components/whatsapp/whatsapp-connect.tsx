@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { QRCodeDisplay } from "./qr-code-display";
 import { BulkMessageSender } from "./bulk-message-sender";
-import { Power, PowerOff, Phone } from "lucide-react";
+import { MessageHistory } from "./message-history";
+import { ListCleaner } from "./list-cleaner";
+import { Power, PowerOff, Phone, Send, History, Filter } from "lucide-react";
 
 interface Status {
   connected: boolean;
@@ -24,6 +26,7 @@ export function WhatsAppConnect() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"send" | "history" | "clean">("send");
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -224,7 +227,47 @@ export function WhatsAppConnect() {
 
       {/* Conteudo principal */}
       <main className="mx-auto max-w-7xl px-4 pt-20 pb-8">
-        <BulkMessageSender />
+        {/* Navegacao por abas */}
+        <div className="mb-6 flex gap-2 border-b border-border">
+          <button
+            onClick={() => setActiveTab("send")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "send"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Send className="h-4 w-4" />
+            Disparar
+          </button>
+          <button
+            onClick={() => setActiveTab("history")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "history"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <History className="h-4 w-4" />
+            Historico
+          </button>
+          <button
+            onClick={() => setActiveTab("clean")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "clean"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Filter className="h-4 w-4" />
+            Limpar Lista
+          </button>
+        </div>
+
+        {/* Conteudo da aba ativa */}
+        {activeTab === "send" && <BulkMessageSender />}
+        {activeTab === "history" && <MessageHistory />}
+        {activeTab === "clean" && <ListCleaner />}
       </main>
     </div>
   );
