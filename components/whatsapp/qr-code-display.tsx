@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { Smartphone, ScanLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Smartphone, ScanLine, RefreshCw, AlertCircle } from "lucide-react";
 
 interface QRCodeDisplayProps {
   qrCode: string | null;
   isLoading: boolean;
+  isExpired?: boolean;
+  onReset?: () => void;
+  isResetting?: boolean;
 }
 
-export function QRCodeDisplay({ qrCode, isLoading }: QRCodeDisplayProps) {
+export function QRCodeDisplay({ qrCode, isLoading, isExpired, onReset, isResetting }: QRCodeDisplayProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -54,6 +58,53 @@ export function QRCodeDisplay({ qrCode, isLoading }: QRCodeDisplayProps) {
     );
   }
 
+  // QR expirado
+  if (isExpired) {
+    return (
+      <div className="flex flex-col items-center gap-4">
+        <div className="relative">
+          <div className="overflow-hidden rounded-2xl border-2 border-amber-500/50 bg-white p-3 shadow-lg">
+            <div className="relative h-64 w-64">
+              <img
+                src={qrCode}
+                alt="QR Code expirado"
+                className="h-64 w-64 opacity-20 blur-sm"
+              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/80">
+                <AlertCircle className="h-12 w-12 text-amber-600" />
+                <p className="text-lg font-semibold text-amber-700">QR Code Expirado</p>
+                <Button
+                  onClick={onReset}
+                  disabled={isResetting}
+                  size="sm"
+                  className="bg-amber-600 hover:bg-amber-700 text-white"
+                >
+                  {isResetting ? (
+                    <>
+                      <Spinner className="mr-2 h-4 w-4" />
+                      Gerando...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      Gerar Novo QR
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="text-center">
+          <p className="font-medium text-amber-700">QR Code expirou</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Clique no botao acima para gerar um novo
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative">
@@ -74,6 +125,27 @@ export function QRCodeDisplay({ qrCode, isLoading }: QRCodeDisplayProps) {
           Abra o WhatsApp no celular e escaneie
         </p>
       </div>
+      {onReset && (
+        <Button
+          onClick={onReset}
+          disabled={isResetting}
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground"
+        >
+          {isResetting ? (
+            <>
+              <Spinner className="mr-2 h-4 w-4" />
+              Gerando...
+            </>
+          ) : (
+            <>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Gerar Novo QR
+            </>
+          )}
+        </Button>
+      )}
     </div>
   );
 }

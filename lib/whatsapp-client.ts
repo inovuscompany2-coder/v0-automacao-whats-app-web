@@ -92,6 +92,10 @@ class WhatsAppClient {
     return this.request<ApiResponse>("/disconnect", { method: "POST" });
   }
 
+  async resetQR(): Promise<ApiResponse> {
+    return this.request<ApiResponse>("/reset-qr", { method: "POST" });
+  }
+
   async sendMessage(
     to: string,
     message: string
