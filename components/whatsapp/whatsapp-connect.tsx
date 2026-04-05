@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { QRCodeDisplay } from "./qr-code-display";
 import { BulkMessageSender } from "./bulk-message-sender";
-import { Power, PowerOff, Phone } from "lucide-react";
+import { MessageHistory } from "./message-history";
+import { ListCleaner } from "./list-cleaner";
+import { Power, PowerOff, Phone, Send, History, Filter, RefreshCw } from "lucide-react";
 
 interface Status {
   connected: boolean;
@@ -23,7 +25,11 @@ export function WhatsAppConnect() {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"send" | "history" | "clean">("send");
+  const [qrTimestamp, setQrTimestamp] = useState<number | null>(null);
+  const [qrExpired, setQrExpired] = useState(false);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -45,12 +51,16 @@ export function WhatsAppConnect() {
       const response = await fetch("/api/whatsapp/qr");
       const data = await response.json();
       if (data.qrCode) {
-        setQrCode(data.qrCode);
+        if (data.qrCode !== qrCode) {
+          setQrCode(data.qrCode);
+          setQrTimestamp(Date.now());
+          setQrExpired(false);
+        }
       }
     } catch {
       // Silent fail for QR fetch
     }
-  }, [status.connected]);
+  }, [status.connected, qrCode]);
 
   useEffect(() => {
     fetchStatus();
@@ -64,8 +74,24 @@ export function WhatsAppConnect() {
       return () => clearInterval(qrInterval);
     } else if (status.connected) {
       setQrCode(null);
+      setQrTimestamp(null);
+      setQrExpired(false);
     }
   }, [status.connected, status.connecting, fetchQR]);
+
+  // Verifica se o QR expirou (60 segundos)
+  useEffect(() => {
+    if (!qrTimestamp || !qrCode) return;
+    
+    const checkExpiry = setInterval(() => {
+      const age = Date.now() - qrTimestamp;
+      if (age > 60000) {
+        setQrExpired(true);
+      }
+    }, 1000);
+    
+    return () => clearInterval(checkExpiry);
+  }, [qrTimestamp, qrCode]);
 
   const handleConnect = async () => {
     setActionLoading(true);
@@ -104,11 +130,40 @@ export function WhatsAppConnect() {
       }
 
       setQrCode(null);
+      setQrTimestamp(null);
+      setQrExpired(false);
       setStatus({ connected: false, connecting: false });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro desconhecido");
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleResetQR = async () => {
+    setResetLoading(true);
+    setError(null);
+    setQrCode(null);
+    setQrExpired(false);
+
+    try {
+      // Primeiro desconecta
+      await fetch("/api/whatsapp/disconnect", { method: "POST" });
+      
+      // Depois reconecta para gerar novo QR
+      const response = await fetch("/api/whatsapp/connect", { method: "POST" });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Falha ao gerar novo QR");
+      }
+
+      // Busca o novo QR
+      setTimeout(fetchQR, 500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro desconhecido");
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -151,6 +206,9 @@ export function WhatsAppConnect() {
             <QRCodeDisplay
               qrCode={qrCode}
               isLoading={status.connecting && !qrCode}
+              isExpired={qrExpired}
+              onReset={handleResetQR}
+              isResetting={resetLoading}
             />
 
             <Button
@@ -224,7 +282,47 @@ export function WhatsAppConnect() {
 
       {/* Conteudo principal */}
       <main className="mx-auto max-w-7xl px-4 pt-20 pb-8">
-        <BulkMessageSender />
+        {/* Navegacao por abas */}
+        <div className="mb-6 flex gap-2 border-b border-border">
+          <button
+            onClick={() => setActiveTab("send")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "send"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Send className="h-4 w-4" />
+            Disparar
+          </button>
+          <button
+            onClick={() => setActiveTab("history")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "history"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <History className="h-4 w-4" />
+            Historico
+          </button>
+          <button
+            onClick={() => setActiveTab("clean")}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              activeTab === "clean"
+                ? "border-emerald-600 text-emerald-600"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Filter className="h-4 w-4" />
+            Limpar Lista
+          </button>
+        </div>
+
+        {/* Conteudo da aba ativa */}
+        {activeTab === "send" && <BulkMessageSender />}
+        {activeTab === "history" && <MessageHistory />}
+        {activeTab === "clean" && <ListCleaner />}
       </main>
     </div>
   );

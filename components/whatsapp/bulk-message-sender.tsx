@@ -22,8 +22,10 @@ import {
   MessageSquare,
   Shuffle,
   AlertCircle,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 
 interface MessageVariation {
   id: string;
@@ -47,6 +49,10 @@ export function BulkMessageSender() {
   // Lista de numeros
   const [numbersInput, setNumbersInput] = useState("");
   const [parsedNumbers, setParsedNumbers] = useState<string[]>([]);
+  const [duplicatesRemoved, setDuplicatesRemoved] = useState(0);
+  const [dispatchId, setDispatchId] = useState<string | null>(null);
+
+  const supabase = createClient();
 
   // Fluxo de mensagens
   const [messageSteps, setMessageSteps] = useState<MessageStep[]>([
@@ -75,8 +81,10 @@ export function BulkMessageSender() {
       .map((n) => n.trim().replace(/\D/g, ""))
       .filter((n) => n.length >= 10 && n.length <= 13);
 
-    // Remove duplicatas
+    // Remove duplicatas e conta quantos foram removidos
     const unique = [...new Set(lines)];
+    const duplicates = lines.length - unique.length;
+    setDuplicatesRemoved(duplicates);
     setParsedNumbers(unique);
 
     // Inicializa status dos contatos
@@ -199,6 +207,32 @@ export function BulkMessageSender() {
     setIsPaused(false);
     abortControllerRef.current = new AbortController();
 
+    // Criar registro do disparo no banco
+    let currentDispatchId = dispatchId;
+    if (!currentDispatchId) {
+      try {
+        const { data } = await supabase
+          .from("dispatch_history")
+          .insert({
+            flow_name: `Disparo ${new Date().toLocaleString("pt-BR")}`,
+            total_contacts: parsedNumbers.length,
+            success_count: 0,
+            error_count: 0,
+            status: "running",
+          })
+          .select("id")
+          .single();
+
+        if (data) {
+          currentDispatchId = data.id;
+          setDispatchId(data.id);
+        }
+      } catch (err) {
+        // Se falhar, continua sem salvar no banco
+        console.log("[v0] Could not create dispatch record:", err);
+      }
+    }
+
     const numbersToProcess = parsedNumbers.slice(currentContactIndex);
 
     for (let i = 0; i < numbersToProcess.length; i++) {
@@ -263,6 +297,20 @@ export function BulkMessageSender() {
               : c
           )
         );
+
+        // Salvar no banco
+        if (currentDispatchId) {
+          try {
+            await supabase.from("sent_messages").insert({
+              dispatch_id: currentDispatchId,
+              phone_number: number,
+              messages_sent: messagesSent,
+              status: "success",
+            });
+          } catch (err) {
+            console.log("[v0] Could not save message record:", err);
+          }
+        }
       } catch (error) {
         // Marca como erro
         setContactStatuses((prev) =>
@@ -277,6 +325,21 @@ export function BulkMessageSender() {
               : c
           )
         );
+
+        // Salvar erro no banco
+        if (currentDispatchId) {
+          try {
+            await supabase.from("sent_messages").insert({
+              dispatch_id: currentDispatchId,
+              phone_number: number,
+              messages_sent: 0,
+              status: "error",
+              error_message: error instanceof Error ? error.message : "Erro desconhecido",
+            });
+          } catch (err) {
+            console.log("[v0] Could not save error record:", err);
+          }
+        }
       }
 
       // Delay entre contatos
@@ -285,8 +348,34 @@ export function BulkMessageSender() {
       }
     }
 
+    // Atualizar estatisticas do disparo no banco
+    if (currentDispatchId) {
+      try {
+        const finalStats = contactStatuses.reduce(
+          (acc, c) => {
+            if (c.status === "success") acc.success++;
+            if (c.status === "error") acc.error++;
+            return acc;
+          },
+          { success: 0, error: 0 }
+        );
+
+        await supabase
+          .from("dispatch_history")
+          .update({
+            success_count: finalStats.success,
+            error_count: finalStats.error,
+            status: "completed",
+          })
+          .eq("id", currentDispatchId);
+      } catch (err) {
+        console.log("[v0] Could not update dispatch record:", err);
+      }
+    }
+
     setIsRunning(false);
     setCurrentContactIndex(0);
+    setDispatchId(null);
   };
 
   // Parar disparo
@@ -358,12 +447,21 @@ export function BulkMessageSender() {
                 Processar Numeros
               </Button>
 
-              {parsedNumbers.length > 0 && (
-                <Badge variant="secondary" className="text-sm">
-                  {parsedNumbers.length} numero(s) valido(s)
-                </Badge>
-              )}
+{parsedNumbers.length > 0 && (
+              <Badge variant="secondary" className="text-sm">
+                {parsedNumbers.length} numero(s) valido(s)
+              </Badge>
+            )}
             </div>
+
+            {duplicatesRemoved > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                <p className="text-sm text-amber-700">
+                  {duplicatesRemoved} numero(s) duplicado(s) removido(s) automaticamente
+                </p>
+              </div>
+            )}
 
             {parsedNumbers.length > 0 && (
               <div className="max-h-32 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
